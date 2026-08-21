@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GATSLING v14.0 | 3D OMNIVERSE ARCHITECT</title>
+    
+    <!-- THREE.JS ENGINE -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #010103;
+            --panel: rgba(6, 11, 19, 0.65);
+            --accent-green: #39ff14;
+            --accent-gold: #ffcc00;
+            --accent-red: #ff3333;
+            --accent-blue: #00ccff;
+            --border: rgba(0, 204, 255, 0.15);
+            --glow: rgba(0, 204, 255, 0.25);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html { 
+            background: var(--bg); color: #fff; 
+            font-family: 'Inter', monospace, sans-serif;
+            height: 100vh; overflow: hidden;
+            user-select: none; touch-action: none;
+        }
+
+        /* 3D Canvas Layer */
+        #three-canvas { position: fixed; top: 0; left: 0; z-index: 0; width: 100vw; height: 100vh; cursor: crosshair; outline: none; }
+
+        #ui-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 10;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        header {
+            position: absolute; top: 15px; left: 15px; right: 15px; height: 60px;
+            background: var(--panel); 
+            border: 1px solid var(--border);
+            backdrop-filter: blur(12px) saturate(1.2);
+            box-shadow: 0 0 20px var(--glow);
+            border-radius: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 25px; pointer-events: auto;
+            z-index: 20;
+            transition: transform 0.5s ease;
+        }
+
+        .engine-id { font-size: 0.85rem; letter-spacing: 4px; font-weight: 900; color: var(--accent-blue); text-transform: uppercase; }
+
+        /* Left side sliding panel */
+        #left-panel-container {
+            position: absolute; top: 90px; left: 15px; width: 310px;
+            height: calc(100% - 260px); transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            pointer-events: auto; z-index: 15;
+        }
+        #left-panel-container.collapsed { transform: translateX(-340px); }
+
+        .side-panel {
+            width: 100%; height: 100%; background: var(--panel); 
+            border: 1px solid var(--border); backdrop-filter: blur(16px) saturate(1.2);
+            box-shadow: 0 0 20px var(--glow); border-radius: 8px;
+            padding: 20px; display: flex; flex-direction: column; gap: 15px; overflow-y: auto;
+        }
+
+        #left-panel-toggle {
+            position: absolute; top: 50%; right: -24px; transform: translateY(-50%);
+            width: 24px; height: 52px; background: rgba(10, 16, 26, 0.9);
+            border: 1px solid var(--border); border-left: none; color: var(--accent-blue);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            border-radius: 0 6px 6px 0; font-weight: bold; box-shadow: 3px 0 15px rgba(0,0,0,0.5);
+            z-index: 100; transition: background 0.2s, color 0.2s;
+        }
+        #left-panel-toggle:hover { color: #fff; background: rgba(0, 204, 255, 0.2); }
+
+        /* Right side sliding panel */
+        #right-panel-container {
+            position: absolute; top: 90px; right: 15px; width: 310px;
+            height: calc(100% - 105px); transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            pointer-events: auto; z-index: 15;
+        }
+        #right-panel-container.collapsed { transform: translateX(340px); }
+
+        #right-panel-toggle {
+            position: absolute; top: 50%; left: -24px; transform: translateY(-50%);
+            width: 24px; height: 52px; background: rgba(10, 16, 26, 0.9);
+            border: 1px solid var(--border); border-right: none; color: var(--accent-blue);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            border-radius: 6px 0 0 6px; font-weight: bold; box-shadow: -3px 0 15px rgba(0,0,0,0.5);
+            z-index: 100; transition: background 0.2s, color 0.2s;
+        }
+        #right-panel-toggle:hover { color: #fff; background: rgba(0, 204, 255, 0.2); }
+
+        .card { background: rgba(0, 5, 12, 0.55); border: 1px solid rgba(0, 204, 255, 0.1); border-radius: 6px; padding: 12px; }
+        .card-label { font-size: 0.55rem; color: var(--accent-green); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(57, 255, 20, 0.1); padding-bottom: 4px; }
+
+        .btn {
+            width: 100%; background: rgba(5, 10, 20, 0.7); border: 1px solid rgba(0, 204, 255, 0.2); color: #99ccff;
+            padding: 10px; font-size: 0.65rem; cursor: pointer; text-transform: uppercase;
+            border-radius: 4px; transition: 0.2s; margin-bottom: 6px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .btn:hover { border-color: var(--accent-blue); color: #fff; background: rgba(0, 204, 255, 0.15); box-shadow: 0 0 8px rgba(0, 204, 255, 0.2); }
+        .btn.active { background: rgba(57, 255, 20, 0.2); border-color: var(--accent-green); color: var(--accent-green); box-shadow: 0 0 8px rgba(57, 255, 20, 0.2); }
+        .btn.danger { border-color: var(--accent-red); color: var(--accent-red); }
+
+        .btn-group-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+        select.stellar-select {
+            width: 100%; background: rgba(0, 0, 0, 0.6); color: var(--accent-gold);
+            border: 1px solid var(--border); padding: 8px; border-radius: 4px;
+            margin-bottom: 8px; font-family: 'Inter', sans-serif; font-size: 0.65rem;
+            outline: none; text-align: center; font-weight: bold;
+        }
+
+        input[type="range"] { width: 100%; accent-color: var(--accent-blue); background: rgba(0,0,0,0.5); height: 4px; border-radius: 2px; appearance: none; margin: 8px 0; border: 1px solid rgba(255,255,255,0.05); }
+
+        /* Minimap */
+        #minimap-container {
+            position: absolute; bottom: 20px; left: 15px; width: 220px; height: 150px; background: var(--panel);
+            backdrop-filter: blur(12px) saturate(1.2); border: 1px solid var(--border); border-radius: 8px;
+            box-shadow: 0 0 15px var(--glow); pointer-events: auto; overflow: hidden; z-index: 5; transition: transform 0.4s ease;
+        }
+        #minimap-canvas { width: 100%; height: 100%; }
+        .minimap-label { position: absolute; top: 6px; left: 12px; font-size: 0.5rem; color: var(--accent-gold); letter-spacing: 2px; font-weight: bold; }
+
+        .mass-chart { display: flex; align-items: flex-end; height: 80px; gap: 4px; margin-top: 10px; border-bottom: 1px solid rgba(0, 204, 255, 0.1); padding-bottom: 2px; }
+        .chart-bar { background: var(--accent-blue); width: 15px; border-radius: 2px 2px 0 0; transition: height 0.3s ease, background 0.3s; position: relative; }
+        .chart-bar span { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); font-size: 0.5rem; color: #fff; }
+
+        .analyser { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
+        .speed-display { font-size: 2.2rem; font-family: monospace; color: var(--accent-gold); letter-spacing: -1px; text-shadow: 0 0 15px rgba(255, 204, 0, 0.3); }
+
+        #scanner { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0.03) 1px, rgba(0,0,0,0) 2px); pointer-events: none; z-index: 5; }
+
+        /* AI Text & Logs */
+        .ai-text { font-size: 0.55rem; color: #ccc; margin-top: 8px; font-style: italic; line-height: 1.4; max-height: 100px; overflow-y: auto; }
+        .ai-loading { animation: pulse 1s infinite alternate; }
+        @keyframes pulse { from { opacity: 0.4; } to { opacity: 1; } }
+
+        #comms-channel {
+            font-family: monospace; font-size: 0.6rem; color: var(--accent-blue);
+            background: rgba(0,0,0,0.6); padding: 8px; border-radius: 4px; border: 1px dashed var(--border);
+            min-height: 40px; display: flex; align-items: center; justify-content: center; text-align: center;
+        }
+
+        #cinematic-exit {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 26, 0.85);
+            border: 1px solid var(--accent-red); padding: 8px 16px; font-size: 0.7rem; text-transform: uppercase;
+            letter-spacing: 2px; color: var(--accent-red); cursor: pointer; border-radius: 4px;
+            backdrop-filter: blur(8px); z-index: 100; display: none; box-shadow: 0 0 15px rgba(255, 51, 51, 0.2); transition: all 0.3s ease; pointer-events: auto;
+        }
+
+        #placement-hud {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 26, 0.9);
+            border: 1px solid var(--accent-gold); padding: 10px 20px; border-radius: 6px; font-size: 0.7rem;
+            color: var(--accent-gold); z-index: 50; pointer-events: auto; display: none; backdrop-filter: blur(8px);
+            box-shadow: 0 0 15px rgba(255, 204, 0, 0.2); text-align: center;
+        }
+        
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: var(--accent-blue); border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Hardware Accelerated Canvas -->
+    <canvas id="three-canvas"></canvas>
+    
+    <div id="scanner"></div>
+
+    <div id="placement-hud">
+        <span id="placement-text">CREATOR DECK: Click anywhere to deploy</span>
+        <button class="btn danger" style="margin-top: 5px; padding: 4px 8px; font-size: 0.55rem;" onclick="cancelPlacement()">Cancel</button>
+    </div>
+
+    <button id="cinematic-exit" onclick="exitCinematic()">◀ EXIT CINEMATIC MODE</button>
+
+    <div id="ui-layer">
+        <header id="main-header">
+            <div class="engine-id">GATSLING // 3D ASTROPHYSICS v14.0</div>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <button class="btn" style="margin-bottom:0; border-color: var(--accent-gold); color: var(--accent-gold); font-size: 0.6rem; padding: 6px 12px;" onclick="enterCinematic()">✨ CINEMATIC MODE</button>
+                <div style="font-size: 0.65rem; color: var(--accent-green);">STATUS: HARDWARE ACCELERATED</div>
+            </div>
+        </header>
+
+        <div id="left-panel-container">
+            <button id="left-panel-toggle">◀</button>
+            <aside class="side-panel" id="left-panel">
+                
+                <div class="card">
+                    <div class="card-label">✨ STELLAR CLASSES (CORES)</div>
+                    <select id="star-class-select" class="stellar-select">
+                        <option value="sun">Yellow Dwarf (Class G)</option>
+                        <option value="red_dwarf">Red Dwarf (Class M)</option>
+                        <option value="blue_giant">Blue Giant (Class O)</option>
+                        <option value="white_dwarf">White Dwarf (Remnant)</option>
+                        <option value="neutron_star">Neutron Star</option>
+                        <option value="pulsar">Pulsar (Emit Beams)</option>
+                        <option value="blackhole">Singularity (Black Hole)</option>
+                    </select>
+                    <button class="btn" style="border-color: var(--accent-gold); color: var(--accent-gold);" onclick="startPlacement(document.getElementById('star-class-select').value)">✨ DEPLOY CORE</button>
+
+                    <div class="card-label" style="margin-top:12px;">PLANETARY BODIES</div>
+                    <div class="btn-group-row">
+                        <button class="btn" onclick="startPlacement('planet')">🪐 Planet</button>
+                        <button class="btn" onclick="startPlacement('moon')">🌙 Moon</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-label">ORBITAL TIME & KERNEL</div>
+                    <div class="btn-group-row" style="margin-bottom:6px;">
+                        <button class="btn" id="pause-btn" onclick="togglePause()">⏸ PAUSE</button>
+                        <button class="btn" id="reverse-btn" onclick="toggleReverse()">◀ REVERSE</button>
+                    </div>
+                    <button class="btn" id="nbody-btn" onclick="toggleNBody()">N-Body Gravity: ON</button>
+                    
+                    <div class="card-label" style="margin-top:12px;">TIME SCALE (DILATION): <span id="time-scale-val">1.0x</span></div>
+                    <input type="range" id="time-slider" min="-3" max="4" step="0.1" value="1" oninput="updateTimeSlider(this.value)">
+                    
+                    <div class="card-label" style="margin-top:6px;">COSMIC ZOOM: <span id="zoom-scale-val">1.0x</span></div>
+                    <input type="range" id="zoom-slider" min="0.1" max="5" step="1" value="3" oninput="updateZoomSlider(this.value)">
+                </div>
+
+                <div class="card">
+                    <div class="card-label">SHIP LOG <span>MEMORY</span></div>
+                    <div id="ship-log-display" class="ai-text" style="height: 60px; overflow-y: auto; color: #888; margin-top: 0;">System ready. Memory blank.</div>
+                </div>
+
+                <!-- AI Persona Selector & Comms -->
+                <div class="card">
+                    <div class="card-label">AI PERSONALITY <span>CORE</span></div>
+                    <select id="ai-persona-select" class="stellar-select" style="margin-bottom: 10px; color: var(--accent-blue);" onchange="updatePersonaTheme()">
+                        <option value="scientific">Scientific AI</option>
+                        <option value="military">Military AI</option>
+                        <option value="horror">Horror AI</option>
+                        <option value="oracle">Ancient Oracle</option>
+                        <option value="rogue">Rogue AI</option>
+                    </select>
+                    
+                    <div class="card-label">COMMS CHANNEL:</div>
+                    <div id="comms-channel">Sensors online...</div>
+                </div>
+
+                <div class="card">
+                    <div class="card-label">QUANTUM ORACLE <span>LLM</span></div>
+                    <button class="btn" id="ai-system-btn" style="color:var(--accent-gold); border-color:var(--accent-gold);">✨ ANALYZE SYSTEM</button>
+                    <button class="btn" id="ai-generate-btn" style="color:var(--accent-blue); border-color:var(--accent-blue);" onclick="generateAISystem()">✨ GENERATE AI SYSTEM</button>
+                    <div id="system-analysis-out" class="ai-text"></div>
+                </div>
+            </aside>
+        </div>
+
+        <div class="analyser" id="central-analyser">
+            <div class="card-label" style="justify-content: center; font-size:0.7rem;">Orbital Velocity</div>
+            <div class="speed-display" id="speed-out">000.00</div>
+        </div>
+
+        <div id="right-panel-container">
+            <button id="right-panel-toggle">▶</button>
+            <aside class="side-panel right-panel" id="right-panel">
+                <div class="card">
+                    <div class="card-label">HOLO-TELEMETRY HUD</div>
+                    <div id="tracker-info" style="font-size: 0.65rem; color: #ccc; line-height: 1.6;">
+                        Sensor: GLOBAL VIEW<br>
+                        Select a body in the simulation to focus.
+                    </div>
+                    <button class="btn" id="ai-lore-btn" style="display:none; color:var(--accent-gold); border-color:var(--accent-gold); margin-top:10px;">✨ GENERATE LORE</button>
+                    <button class="btn" id="ai-rename-btn" style="display:none; color:var(--accent-green); border-color:var(--accent-green);" onclick="renameEntity()">✨ RENAME ENTITY</button>
+                    <div id="lore-display" class="ai-text" style="display: none;"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-label">MASS DISTRIBUTION</div>
+                    <div class="mass-chart" id="mass-chart"></div>
+                </div>
+                
+                <div class="card" style="margin-top: auto;">
+                    <div class="card-label">PRESETS</div>
+                    <button class="btn" onclick="loadPreset('solar')">Solar System</button>
+                    <button class="btn" onclick="loadPreset('binary')">Binary Stars</button>
+                    <button class="btn danger" style="margin-top:6px;" onclick="loadPreset('empty')">VACUUM PURGE</button>
+                </div>
+            </aside>
+        </div>
+
+        <div id="minimap-container">
+            <div class="minimap-label">TACTICAL RADAR</div>
+            <canvas id="minimap-canvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. THREE.JS INITIALIZATION
+        // ==========================================
+        const canvasEl = document.getElementById('three-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const scene = new THREE.Scene();
+        // Background color
+        scene.background = new THREE.Color('#010103');
+
+        // Main Camera
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 20000);
+        let camTarget = new THREE.Vector3(0, 0, 0);
+        let camPosTarget = new THREE.Vector3(0, -600, 800);
+        camera.position.copy(camPosTarget);
+        camera.lookAt(camTarget);
+
+        // Global Lighting (very dim ambient)
+        const ambientLight = new THREE.AmbientLight(0x222222);
+        scene.add(ambientLight);
+
+        // Raycaster for interaction
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        // Plane at Z=0 for calculating placement intersections
+        const zPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+        const intersectPoint = new THREE.Vector3();
+
+        // Background Starfield (Hardware Accelerated Particles)
+        const starGeo = new THREE.BufferGeometry();
+        const starCount = 6000;
+        const starPos = new Float32Array(starCount * 3);
+        const starColors = new Float32Array(starCount * 3);
+        const colorPalette = [new THREE.Color(0xffffff), new THREE.Color(0x00ccff), new THREE.Color(0xffcc00), new THREE.Color(0xff4444)];
+        
+        for(let i=0; i<starCount; i++) {
+            // Distribute stars spherically
+            const r = 2000 + Math.random() * 3000;
+            const theta = 2 * Math.PI * Math.random();
+            const phi = Math.acos(2 * Math.random() - 1);
+            starPos[i*3] = r * Math.sin(phi) * Math.cos(theta);
+            starPos[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+            starPos[i*3+2] = r * Math.cos(phi);
+            
+            const col = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+            starColors[i*3] = col.r * (0.5 + Math.random()*0.5);
+            starColors[i*3+1] = col.g * (0.5 + Math.random()*0.5);
+            starColors[i*3+2] = col.b * (0.5 + Math.random()*0.5);
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+        const starMat = new THREE.PointsMaterial({ size: 2, vertexColors: true, transparent: true, opacity: 0.8 });
+        const starMesh = new THREE.Points(starGeo, starMat);
+        scene.add(starMesh);
+
+        // ==========================================
+        // 2. PHYSICS & BODIES CORE
+        // ==========================================
+        let bodies = [];
+        let globalG = 1.0;
+        let timeScale = 1.0;
+        let useNBody = true;
+        let isPaused = false;
+        let timeDirection = 1;
+        let activePlacementMode = null;
+        let focusedBody = null;
+
+        // Minimap setup
+        const miniCanvas = document.getElementById('minimap-canvas');
+        const miniCtx = miniCanvas.getContext('2d');
+
+        // Material cache for performance
+        const materials = {
+            planet: new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2 }),
+            moon: new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0.1 }),
+            trail: new THREE.LineBasicMaterial({ color: 0x00ccff, transparent: true, opacity: 0.25 })
+        };
+
+        class Body3D {
+            constructor(name, x, y, vx, vy, mass, radius, colorHex, type = 'planet', starClass = null) {
+                this.name = name; this.mass = mass; this.radius = radius; 
+                this.type = type; this.starClass = starClass;
+                this.color = new THREE.Color(colorHex);
+                
+                // Physics Vectors
+                this.pos = new THREE.Vector3(x, y, 0);
+                this.vel = new THREE.Vector3(vx, vy, 0);
+                this.history = [];
+                this.toDelete = false;
+                
+                // Create 3D Mesh
+                this.group = new THREE.Group();
+                this.group.position.copy(this.pos);
+                
+                const geo = new THREE.SphereGeometry(radius, 32, 32);
+                let mat;
+                
+                if (type === 'sun' || type === 'blackhole') {
+                    // Stars and Blackholes emit/glow, they don't receive light
+                    if (type === 'blackhole') {
+                        mat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+                        // Add accretion disk
+                        const diskGeo = new THREE.TorusGeometry(radius * 1.8, radius * 0.4, 2, 64);
+                        const diskMat = new THREE.MeshBasicMaterial({ color: 0xaa00ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+                        this.disk = new THREE.Mesh(diskGeo, diskMat);
+                        this.disk.rotation.x = Math.PI / 2.5; // Tilt it
+                        this.group.add(this.disk);
+                    } else {
+                        mat = new THREE.MeshBasicMaterial({ color: this.color });
+                        // Add actual PointLight so planets get lit up
+                        let intensity = (this.starClass === 'blue_giant') ? 3 : (this.starClass === 'red_dwarf' ? 0.5 : 1.5);
+                        this.light = new THREE.PointLight(this.color, intensity, 4000);
+                        this.group.add(this.light);
+                        
+                        // Add glow sprite
+                        const glowMat = new THREE.SpriteMaterial({ 
+                            map: createGlowTexture(this.color), 
+                            color: this.color, transparent: true, blending: THREE.AdditiveBlending 
+                        });
+                        this.glow = new THREE.Sprite(glowMat);
+                        this.glow.scale.set(radius * 5, radius * 5, 1);
+                        this.group.add(this.glow);
+                    }
+                } else {
+                    // Planets and moons react to light
+                    mat = type === 'moon' ? materials.moon.clone() : materials.planet.clone();
+                    mat.color = this.color;
+                }
+                
+                this.mesh = new THREE.Mesh(geo, mat);
+                this.group.add(this.mesh);
+                
+                // Create orbital trail (BufferGeometry)
+                this.trailGeo = new THREE.BufferGeometry();
+                // Pre-allocate 100 points
+                this.trailPositions = new Float32Array(100 * 3);
+                this.trailGeo.setAttribute('position', new THREE.BufferAttribute(this.trailPositions, 3));
+                this.trailGeo.setDrawRange(0, 0);
+                this.trailMat = materials.trail.clone();
+                if(type === 'moon') { this.trailMat.opacity = 0.1; this.trailMat.color.setHex(0xffffff); }
+                this.trail = new THREE.Line(this.trailGeo, this.trailMat);
+                
+                scene.add(this.group);
+                if (type !== 'sun' && type !== 'blackhole') {
+                    scene.add(this.trail);
+                }
+            }
+
+            update(dt) {
+                if (this.type === 'blackhole' && this.disk) {
+                    this.disk.rotation.z -= 0.05 * timeScale * timeDirection;
+                }
+                if (this.type === 'sun' && !useNBody) return;
+
+                // N-Body Gravity Calculation
+                const force = new THREE.Vector3(0,0,0);
+                
+                for (let i = 0; i < bodies.length; i++) {
+                    const other = bodies[i];
+                    if (other === this || other.toDelete) continue;
+                    if (!useNBody && other.type !== 'sun' && other.type !== 'blackhole') {
+                        if (this.type !== 'moon' || other.radius < this.radius*2) continue;
+                    }
+                    
+                    const dx = other.pos.x - this.pos.x;
+                    const dy = other.pos.y - this.pos.y;
+                    const distSq = dx*dx + dy*dy;
+                    const dist = Math.sqrt(distSq);
+                    
+                    // Collision
+                    if (dist < this.radius + other.radius) {
+                        if (other.type === 'blackhole') { this.destroy(other); return; } 
+                        else if (this.mass >= other.mass && this.type !== 'moon') { this.merge(other); }
+                        continue;
+                    }
+
+                    if (dist < 2) continue;
+                    const f = (globalG * other.mass) / distSq;
+                    force.x += (dx / dist) * f;
+                    force.y += (dy / dist) * f;
+                }
+
+                // Apply velocity
+                this.vel.x += force.x * dt * 0.06 * timeDirection;
+                this.vel.y += force.y * dt * 0.06 * timeDirection;
+                this.pos.x += this.vel.x * dt * 0.06 * timeScale * timeDirection;
+                this.pos.y += this.vel.y * dt * 0.06 * timeScale * timeDirection;
+                
+                // Rotation
+                this.mesh.rotation.y += 0.01 * timeScale * timeDirection;
+
+                // Update 3D Object
+                this.group.position.copy(this.pos);
+
+                // Update Trail
+                if (this.type !== 'sun' && this.type !== 'blackhole') {
+                    this.history.push(this.pos.clone());
+                    if (this.history.length > 100) this.history.shift();
+                    
+                    const positions = this.trailGeo.attributes.position.array;
+                    for (let i = 0; i < this.history.length; i++) {
+                        positions[i * 3] = this.history[i].x;
+                        positions[i * 3 + 1] = this.history[i].y;
+                        positions[i * 3 + 2] = this.history[i].z;
+                    }
+                    this.trailGeo.attributes.position.needsUpdate = true;
+                    this.trailGeo.setDrawRange(0, this.history.length);
+                }
+            }
+
+            merge(other) {
+                other.toDelete = true;
+                addMemory("COLLISION", `Critical impact! ${this.name} merged with ${other.name}.`);
+                const totalMass = this.mass + other.mass;
+                this.vel.x = (this.vel.x * this.mass + other.vel.x * other.mass) / totalMass;
+                this.vel.y = (this.vel.y * this.mass + other.vel.y * other.mass) / totalMass;
+                this.mass = totalMass; 
+                this.radius = Math.sqrt(this.radius**2 + other.radius**2);
+                this.mesh.geometry.dispose();
+                this.mesh.geometry = new THREE.SphereGeometry(this.radius, 32, 32);
+                createExplosion(this.pos, this.radius * 3, 0xffaa00);
+            }
+
+            destroy(blackhole) {
+                this.toDelete = true;
+                addMemory("ANNIHILATION", `Event Horizon crossed. ${this.name} consumed by ${blackhole.name}.`);
+                blackhole.mass += this.mass;
+                createExplosion(this.pos, this.radius * 4, 0xaa00ff);
+            }
+            
+            remove() {
+                scene.remove(this.group);
+                if (this.trail) scene.remove(this.trail);
+                if (this.trailGeo) this.trailGeo.dispose();
+                this.mesh.geometry.dispose();
+                this.mesh.material.dispose();
+            }
+        }
+
+        // Procedural Glow Texture for Stars
+        function createGlowTexture(color) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64; canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            grad.addColorStop(0, 'rgba(255,255,255,1)');
+            grad.addColorStop(0.2, `rgba(${color.r*255}, ${color.g*255}, ${color.b*255}, 0.8)`);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Simple Explosion Particles
+        const explosionMashes = [];
+        function createExplosion(pos, size, colorHex) {
+            const geo = new THREE.SphereGeometry(size, 16, 16);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex, wireframe: true, transparent: true, opacity: 1 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            scene.add(mesh);
+            explosionMashes.push({ mesh: mesh, life: 1.0 });
+        }
+
+        // ==========================================
+        // UI & LOGIC HANDLERS
+        // ==========================================
+        let shipMemory = [];
+        function addMemory(type, desc) {
+            const timeStr = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+            shipMemory.push({ time: timeStr, type: type, desc: desc });
+            if (shipMemory.length > 15) shipMemory.shift(); 
+            const logDiv = document.getElementById('ship-log-display');
+            if (logDiv) {
+                logDiv.innerHTML = `[${timeStr}] <span style="color:var(--accent-blue)">${type}</span>: ${desc}<br>` + logDiv.innerHTML.replace("System ready. Memory blank.", "");
+            }
+        }
+
+        // Panels
+        ['left', 'right'].forEach(side => {
+            const container = document.getElementById(`${side}-panel-container`);
+            const toggle = document.getElementById(`${side}-panel-toggle`);
+            toggle.addEventListener('click', () => {
+                const isCol = container.classList.toggle('collapsed');
+                toggle.innerText = isCol ? (side==='left'?'▶':'◀') : (side==='left'?'◀':'▶');
+                if (side === 'left' && document.getElementById('minimap-container')) {
+                    document.getElementById('minimap-container').style.transform = isCol ? 'translateX(-220px)' : 'translateX(0)';
+                }
+            });
+        });
+
+        // Controls
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById('pause-btn').classList.toggle('active', isPaused);
+            document.getElementById('pause-btn').innerText = isPaused ? '▶ SIMULATE' : '⏸ PAUSE';
+        }
+        function toggleReverse() {
+            timeDirection *= -1;
+            document.getElementById('reverse-btn').classList.toggle('active', timeDirection === -1);
+            document.getElementById('reverse-btn').innerText = timeDirection === -1 ? '▶ FORWARD' : '◀ REVERSE';
+        }
+        function toggleNBody() {
+            useNBody = !useNBody;
+            const btn = document.getElementById('nbody-btn');
+            btn.classList.toggle('active', !useNBody);
+            btn.innerText = `N-Body Gravity: ${useNBody ? 'ON' : 'OFF'}`;
+        }
+        function updateTimeSlider(val) {
+            timeScale = parseFloat(val);
+            document.getElementById('time-scale-val').innerText = timeScale.toFixed(1) + 'x';
+        }
+        
+        let zoomLevel = 3;
+        function updateZoomSlider(val) {
+            zoomLevel = parseFloat(val);
+            document.getElementById('zoom-scale-val').innerText = zoomLevel.toFixed(1) + 'x';
+        }
+
+        function enterCinematic() {
+            document.getElementById('ui-layer').style.opacity = '0';
+            document.getElementById('ui-layer').style.visibility = 'hidden';
+            document.getElementById('minimap-container').style.opacity = '0';
+            document.getElementById('cinematic-exit').style.display = 'block';
+        }
+        function exitCinematic() {
+            document.getElementById('ui-layer').style.opacity = '1';
+            document.getElementById('ui-layer').style.visibility = 'visible';
+            document.getElementById('minimap-container').style.opacity = '1';
+            document.getElementById('cinematic-exit').style.display = 'none';
+        }
+
+        // Presets
+        function loadPreset(p) {
+            bodies.forEach(b => b.remove());
+            bodies = []; focusedBody = null; 
+            addMemory("SYSTEM_PURGE", `Simulation sector initialized: ${p.toUpperCase()}`);
+            if (p === 'solar') {
+                bodies.push(new Body3D("Sol", 0, 0, 0, 0, 12000, 42, 0xffcc00, "sun", "sun"));
+                bodies.push(new Body3D("Earth", 200, 0, 0, Math.sqrt(globalG*12000/200), 15, 7, 0x2271b3, "planet"));
+                bodies.push(new Body3D("Mars", 300, 0, 0, Math.sqrt(globalG*12000/300), 8, 5, 0xe27b58, "planet"));
+            } else if (p === 'binary') {
+                bodies.push(new Body3D("Alpha", -150, 0, 0, 3, 15000, 35, 0x00ccff, "sun", "blue_giant"));
+                bodies.push(new Body3D("Beta", 150, 0, 0, -3, 15000, 35, 0xff4444, "sun", "red_dwarf"));
+                bodies.push(new Body3D("Tatooine", 0, 400, -8, 0, 20, 10, 0xffdd88, "planet"));
+            }
+        }
+
+        // Placement
+        function startPlacement(mode) {
+            activePlacementMode = mode;
+            document.getElementById('placement-hud').style.display = 'block';
+            document.getElementById('placement-text').innerText = `CREATOR DECK: Click to deploy (${mode.replace('_',' ').toUpperCase()})`;
+        }
+        function cancelPlacement() { activePlacementMode = null; document.getElementById('placement-hud').style.display = 'none'; }
+
+        function getStableOrbitVelocity(x, y) {
+            let core = null; let maxMass = -1;
+            bodies.forEach(b => { if ((b.type === 'sun' || b.type === 'blackhole') && b.mass > maxMass) { maxMass = b.mass; core = b; } });
+            if (!core) return { vx: 0, vy: 4 };
+            const dx = x - core.pos.x; const dy = y - core.pos.y;
+            const r = Math.hypot(dx, dy);
+            if (r < 15) return { vx: 0, vy: 4 };
+            const speed = Math.sqrt((globalG * core.mass) / r);
+            return { vx: (-dy / r) * speed + core.vel.x, vy: (dx / r) * speed + core.vel.y };
+        }
+
+        // ==========================================
+        // INTERACTION & RAYCASTING
+        // ==========================================
+        canvasEl.addEventListener('click', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            if (activePlacementMode) {
+                // Find where on the Z=0 plane they clicked
+                raycaster.ray.intersectPlane(zPlane, intersectPoint);
+                if (intersectPoint) {
+                    let name = `${activePlacementMode.toUpperCase()}-${bodies.length}`;
+                    let mass = 100, radius = 10, color = 0xaaaaaa, type = 'planet', sClass = null;
+
+                    if(activePlacementMode === 'sun') { mass=12000; radius=45; color=0xffcc00; type='sun'; sClass='sun'; }
+                    else if(activePlacementMode === 'blue_giant') { mass=38000; radius=80; color=0x66aaff; type='sun'; sClass='blue_giant'; }
+                    else if(activePlacementMode === 'blackhole') { mass=50000; radius=20; color=0x000000; type='blackhole'; }
+                    else if(activePlacementMode === 'planet') { mass=80+Math.random()*150; radius=10+Math.random()*8; color=0x00ccff; type='planet'; }
+                    else if(activePlacementMode === 'moon') { mass=2; radius=3; color=0x888888; type='moon'; }
+
+                    const orb = getStableOrbitVelocity(intersectPoint.x, intersectPoint.y);
+                    const newB = new Body3D(name, intersectPoint.x, intersectPoint.y, orb.vx, orb.vy, mass, radius, color, type, sClass);
+                    bodies.push(newB);
+                    focusedBody = newB;
+                    addMemory("CREATION", `Deployed ${name} at Sector [${Math.floor(intersectPoint.x)}, ${Math.floor(intersectPoint.y)}].`);
+                    cancelPlacement();
+                }
+            } else {
+                // Select body
+                const meshes = bodies.map(b => b.mesh);
+                const intersects = raycaster.intersectObjects(meshes);
+                if (intersects.length > 0) {
+                    const hitMesh = intersects[0].object;
+                    focusedBody = bodies.find(b => b.mesh === hitMesh);
+                    document.getElementById('ai-lore-btn').style.display = 'block';
+                    document.getElementById('ai-rename-btn').style.display = 'block';
+                } else {
+                    focusedBody = null;
+                    document.getElementById('ai-lore-btn').style.display = 'none';
+                    document.getElementById('ai-rename-btn').style.display = 'none';
+                    document.getElementById('speed-out').innerText = "000.00";
+                    document.getElementById('tracker-info').innerHTML = "Sensor: GLOBAL VIEW";
+                }
+            }
+        });
+
+        // ==========================================
+        // AI / GEMINI INTEGRATION (Kept Intact)
+        // ==========================================
+        const AI_PERSONAS = {
+            scientific: { color: "#00ccff", prompt: "You are a logical scientific AI...", comms: ["Calculating drift...", "Thermal nominal."] },
+            military: { color: "#ffcc00", prompt: "You are a tactical military AI...", comms: ["Target locked.", "Perimeter secure."] },
+            rogue: { color: "#39ff14", prompt: "You are a sarcastic rogue AI...", comms: ["Boring.", "Nice orbit. Not."] }
+        };
+        function updatePersonaTheme() {
+            const sel = document.getElementById('ai-persona-select').value;
+            const col = AI_PERSONAS[sel] ? AI_PERSONAS[sel].color : "#00ccff";
+            document.getElementById('comms-channel').style.color = col;
+            document.getElementById('comms-channel').style.borderColor = col;
+        }
+
+        async function fetchGemini(prompt, isJson=false) {
+            const apiKey = ""; // Environment provides this
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = { contents: [{ parts: [{ text: prompt }] }] };
+            if (isJson) {
+                payload.generationConfig = { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { systemName: { type: "STRING" }, bodies: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, type: { type: "STRING" }, mass: { type: "NUMBER" }, radius: { type: "NUMBER" }, color: { type: "STRING" } }, required: ["name", "type", "mass", "radius", "color"] } } }, required: ["systemName", "bodies"] } };
+            }
+            try {
+                const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+                const data = await res.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "Error.";
+            } catch(e) { return "Quantum network failure."; }
+        }
+
+        document.getElementById('ai-system-btn').addEventListener('click', async () => {
+            const out = document.getElementById('system-analysis-out');
+            out.innerText = "Scanning...";
+            const res = await fetchGemini(`Write a 2 sentence system status report. Bodies: ${bodies.length}. Memory: ${shipMemory.map(m=>m.desc).join(', ')}`);
+            out.innerText = res;
+        });
+
+        document.getElementById('ai-generate-btn').addEventListener('click', async () => {
+            const out = document.getElementById('system-analysis-out');
+            out.innerText = "Weaving Cosmos...";
+            const res = await fetchGemini("Generate a solar system JSON. 1 sun, 3 planets.", true);
+            try {
+                const data = JSON.parse(res);
+                bodies.forEach(b => b.remove()); bodies = []; focusedBody = null;
+                data.bodies.forEach((b, i) => {
+                    const dist = i * 150; const vx = i===0 ? 0 : 0; const vy = i===0 ? 0 : 5;
+                    bodies.push(new Body3D(b.name, dist, 0, vx, vy, b.mass, b.radius, parseInt(b.color.replace('#','0x')), b.type, b.type==='sun'?'sun':null));
+                });
+                out.innerText = `Constructed ${data.systemName}`;
+            } catch(e) { out.innerText = "Generation collapsed."; }
+        });
+
+        // ==========================================
+        // RENDER LOOP & UI UPDATE
+        // ==========================================
+        let lastTime = 0;
+        function animate(time) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(time - lastTime, 32); lastTime = time;
+
+            // Physics Update
+            if (!isPaused) {
+                bodies.forEach(b => b.update(dt));
+                
+                // Process garbage collection
+                for(let i=bodies.length-1; i>=0; i--) {
+                    if(bodies[i].toDelete) { bodies[i].remove(); bodies.splice(i, 1); }
+                }
+
+                // Process explosions
+                for(let i=explosionMashes.length-1; i>=0; i--) {
+                    let ex = explosionMashes[i];
+                    ex.life -= 0.02 * timeScale;
+                    ex.mesh.scale.addScalar(0.1 * timeScale);
+                    ex.mesh.material.opacity = ex.life;
+                    if (ex.life <= 0) {
+                        scene.remove(ex.mesh);
+                        ex.mesh.geometry.dispose(); ex.mesh.material.dispose();
+                        explosionMashes.splice(i, 1);
+                    }
+                }
+                
+                // Slow rotation of background stars
+                starMesh.rotation.y += 0.0002 * timeScale * timeDirection;
+            }
+
+            // Camera Tracking Logic
+            if (focusedBody) {
+                // Look at focused body
+                camTarget.lerp(focusedBody.pos, 0.1);
+                // Orbit camera slightly based on zoom level
+                const targetZ = Math.max(focusedBody.radius * 3, 600 / zoomLevel);
+                const targetY = -targetZ * 0.8; // Angle camera down
+                camPosTarget.set(focusedBody.pos.x, focusedBody.pos.y + targetY, focusedBody.pos.z + targetZ);
+            } else {
+                // Overview mode
+                camTarget.lerp(new THREE.Vector3(0,0,0), 0.05);
+                const zOverview = 1500 / (zoomLevel / 3);
+                camPosTarget.set(0, -zOverview*0.6, zOverview);
+            }
+            camera.position.lerp(camPosTarget, 0.05);
+            camera.lookAt(camTarget);
+
+            // Update Minimap UI
+            miniCtx.clearRect(0, 0, 200, 150);
+            miniCtx.strokeStyle = 'rgba(0, 204, 255, 0.2)';
+            miniCtx.beginPath(); miniCtx.arc(100, 75, 70, 0, Math.PI*2); miniCtx.stroke();
+            bodies.forEach(b => {
+                const mx = 100 + (b.pos.x / 20); const my = 75 + (b.pos.y / 20);
+                if (mx >= 0 && mx <= 200 && my >= 0 && my <= 150) {
+                    miniCtx.fillStyle = b.type==='sun' ? '#ffcc00' : '#00ccff';
+                    miniCtx.fillRect(mx - 1, my - 1, b.type==='sun'?3:2, b.type==='sun'?3:2);
+                }
+            });
+
+            // Update Telemetry UI
+            if (focusedBody) {
+                const vel = Math.hypot(focusedBody.vel.x, focusedBody.vel.y);
+                document.getElementById('speed-out').innerText = (vel * 20).toFixed(1);
+                document.getElementById('tracker-info').innerHTML = `NAME: <span style="color:var(--accent-blue)">${focusedBody.name}</span><br>CLASS: ${focusedBody.type.toUpperCase()}<br>MASS: ${focusedBody.mass.toFixed(0)} Yt`;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start
+        updatePersonaTheme();
+        loadPreset('solar');
+        requestAnimationFrame(animate);
+
+    </script>
+</body>
+</html>
